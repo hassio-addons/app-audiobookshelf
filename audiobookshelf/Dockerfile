@@ -69,8 +69,8 @@ WORKDIR /usr/src/audiobookshelf
 RUN \
     apk add --no-cache \
         build-base=0.5-r4 \
-        nodejs=24.24.0-r0 \
-        npm=11.12.1-r0 \
+        nodejs=26.15.1-r0 \
+        npm=12.2.3-r0 \
         python3=3.14.11-r0 \
         unzip=6.0-r16 \
     \
@@ -98,9 +98,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Audiobookshelf itself only ever listens on loopback.
 RUN \
     apk add --no-cache \
-        ffmpeg=8.1.4-r0 \
+        ffmpeg=9.1-r0 \
         nginx=1.30.9-r0 \
-        nodejs=24.24.0-r0 \
+        nodejs=26.15.1-r0 \
     \
     && rm -f -r \
         /etc/nginx \
