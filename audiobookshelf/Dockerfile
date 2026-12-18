@@ -99,7 +99,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN \
     apk add --no-cache \
         ffmpeg=8.1.4-r0 \
-        nginx=1.30.8-r2 \
+        nginx=1.30.9-r0 \
         nodejs=24.24.0-r0 \
     \
     && rm -f -r \
