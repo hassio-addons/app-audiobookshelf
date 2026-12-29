@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/hassio-addons/base:21.1.1
+ARG BUILD_FROM=ghcr.io/hassio-addons/base:22.0.0
 ARG AUDIOBOOKSHELF_VERSION="2.37.2"
 ARG NUSQLITE3_VERSION="1.2"
 
@@ -69,8 +69,8 @@ WORKDIR /usr/src/audiobookshelf
 RUN \
     apk add --no-cache \
         build-base=0.5-r4 \
-        nodejs=24.24.0-r0 \
-        npm=11.12.1-r0 \
+        nodejs=26.15.1-r0 \
+        npm=12.2.3-r0 \
         python3=3.14.11-r0 \
         unzip=6.0-r16 \
     \
@@ -79,6 +79,17 @@ RUN \
     && tar zxf /tmp/audiobookshelf.tar.gz --strip 1 -C /usr/src/audiobookshelf \
     \
     && npm install --omit=dev --no-audit --no-fund \
+    \
+    # Node 26 dropped SlowBuffer, which buffer-equal-constant-time still reaches
+    # for the moment it is loaded. It is abandoned, so there is no release to
+    # move to, and it sits below both copies of jwa that sign the login tokens:
+    # the one from npm and the one Audiobookshelf bundles. Falling back to Buffer
+    # is all it takes. Loading both is what makes a regression here fail the build
+    # rather than the app at startup.
+    && sed -i "s/require('buffer').SlowBuffer;/require('buffer').SlowBuffer || Buffer;/" \
+        node_modules/buffer-equal-constant-time/index.js \
+        server/libs/jwa/buffer-equal-constant-time/index.js \
+    && node -e "require('jsonwebtoken'); require('./server/libs/jwa')" \
     \
     && if [[ "${BUILD_ARCH}" = "aarch64" ]]; then ARCH="arm64"; fi \
     && if [[ "${BUILD_ARCH}" = "amd64" ]]; then ARCH="x64"; fi \
@@ -98,9 +109,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Audiobookshelf itself only ever listens on loopback.
 RUN \
     apk add --no-cache \
-        ffmpeg=8.1.4-r0 \
+        ffmpeg=9.1-r0 \
         nginx=1.30.9-r0 \
-        nodejs=24.24.0-r0 \
+        nodejs=26.15.1-r0 \
     \
     && rm -f -r \
         /etc/nginx \
