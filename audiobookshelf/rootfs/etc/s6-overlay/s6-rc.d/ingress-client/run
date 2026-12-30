@@ -1,0 +1,24 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Home Assistant Community App: Audiobookshelf
+# Runs the web client for Ingress
+# ==============================================================================
+
+# The web client only works from the address it was set up for, and Audiobookshelf
+# runs one that is set up for the root. Home Assistant shows this app below a
+# path instead, which it picks when the app is installed. So there is a second
+# client, for that path. It only serves the pages: everything they show comes
+# from the one Audiobookshelf server, the address of which is below.
+ROUTER_BASE_PATH="$(bashio::app.ingress_entry)"
+export ROUTER_BASE_PATH
+export REACT_CLIENT_PATH="/opt/audiobookshelf/ingress-client"
+export HOST="127.0.0.1"
+export PORT="49000"
+
+# Its first page asks the server for its status.
+bashio::net.wait_for 49000 127.0.0.1 900
+
+bashio::log.info 'Starting the web client for Ingress...'
+
+exec node /usr/share/audiobookshelf/ingress-client.js

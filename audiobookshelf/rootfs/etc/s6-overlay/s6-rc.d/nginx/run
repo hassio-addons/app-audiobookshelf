@@ -9,5 +9,8 @@
 # runs the database migrations before it begins listening.
 bashio::net.wait_for 49000 127.0.0.1 900
 
+# The web client for Ingress starts after that.
+bashio::net.wait_for 49001 127.0.0.1 300
+
 bashio::log.info 'Starting NGINX...'
 exec nginx

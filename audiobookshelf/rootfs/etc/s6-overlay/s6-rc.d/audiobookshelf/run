@@ -16,12 +16,12 @@ export PORT="49000"
 # against. This is a container, however it got here.
 export SOURCE="docker"
 
-# Audiobookshelf serves its client from a base path that is fixed when the
-# client is built, and Ingress only settles on one per request. So the client
-# is built for the site root and NGINX writes the Ingress path into the page
-# instead. The server never sees that path either way: Ingress strips it before
-# the request arrives here.
+# Served from the root, which is what the published port and the mobile apps
+# see. The server never sees the Ingress path, since Home Assistant strips it
+# before a request arrives here. The web client does have to know about it, and
+# has a copy of its own for that, see the "ingress-client" service.
 export ROUTER_BASE_PATH=""
+export REACT_CLIENT_PATH="/opt/audiobookshelf/client"
 
 # Left to itself, Audiobookshelf downloads ffmpeg, ffprobe and the nunicode
 # SQLite extension from the internet on startup whenever it cannot find them.
@@ -34,4 +34,4 @@ export SKIP_BINARIES_CHECK="1"
 
 bashio::log.info 'Starting Audiobookshelf...'
 
-exec node /opt/audiobookshelf/index.js
+exec node /opt/audiobookshelf/dist-server/index.js

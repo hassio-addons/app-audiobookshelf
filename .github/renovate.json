@@ -89,7 +89,7 @@
       "enabled": false
     },
     {
-      "description": "Audiobookshelf itself is the app; its updates are not automerged, and the client patch has to be checked against each one",
+      "description": "Audiobookshelf itself is the app; its updates are not automerged, and running it on a newer Node.js and serving its client through Ingress have to be checked against each one",
       "matchDepNames": ["advplyr/audiobookshelf"],
       "automerge": false
     },
