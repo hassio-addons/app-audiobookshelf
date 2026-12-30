@@ -2,41 +2,47 @@ ARG BUILD_FROM=ghcr.io/hassio-addons/base:22.0.1
 ARG AUDIOBOOKSHELF_VERSION="3.0.1"
 ARG NUSQLITE3_VERSION="1.2"
 
-# The web client is a Nuxt application that is generated up front and then
-# served as static files by the server, so it has to be built before the image
-# can be put together.
+# The web client is a Next.js application with a repository and releases of its
+# own. Every version of the server names the release of the client that belongs
+# to it, and comes with the script that fetches it, prebuilt.
 #
-# What comes out is JavaScript and CSS, which is the same whatever it was built
-# on, so this stage is pinned to the machine doing the building. Left to follow
-# the target, an aarch64 image would run the whole Node toolchain under
-# emulation for no benefit. Node 20 is what upstream builds with.
+# What comes out is JavaScript, without anything native in it, which is the
+# same whatever it is fetched on. So this stage is pinned to the machine doing
+# the building.
 # hadolint ignore=DL3029
-FROM --platform=${BUILDPLATFORM} node:20 AS client
+FROM --platform=${BUILDPLATFORM} node:24 AS client
 ARG AUDIOBOOKSHELF_VERSION
 
 WORKDIR /usr/src/audiobookshelf
 
-# The base path everything is addressed from is settled when the client is
-# built, which is the one thing that stops it working under Home Assistant
-# Ingress, where the path is only known per request. The patch moves the last
-# of it that was fixed at build time onto the runtime configuration, which
-# NGINX fills in on the way past.
-COPY patches /patches
-
-# The client is built for the site root. That is what the published port sees,
-# and it leaves the Ingress rewrites a document that needs correcting rather
-# than an unrelated base path that needs replacing.
-# hadolint ignore=DL3003
+# The address a client is served from is fixed in its files, with a script that
+# comes with it to set it. There are two copies here, since there are two such
+# addresses: the root for the published port, which is settled right away, and
+# the Ingress path, which is only known once this app is installed. That one is
+# set when the app starts, see the "ingress-client" service. What the two have
+# in common is only there once.
 RUN \
     curl -J -L -o /tmp/audiobookshelf.tar.gz \
         "https://github.com/advplyr/audiobookshelf/archive/v${AUDIOBOOKSHELF_VERSION}.tar.gz" \
     && tar zxf /tmp/audiobookshelf.tar.gz --strip 1 -C /usr/src/audiobookshelf \
     \
-    && patch -p1 < /patches/ingress-runtime-base-path.patch \
+    && node scripts/fetch-client-react-runtime.js --out /out/client \
     \
-    && cd /usr/src/audiobookshelf/client \
-    && npm ci \
-    && ROUTER_BASE_PATH='' NODE_ENV=production npm run generate
+    && mkdir /out/ingress-client \
+    && cp -R \
+        /out/client/.next \
+        /out/client/next.config.mjs \
+        /out/client/package.json \
+        /out/client/scripts \
+        /out/ingress-client/ \
+    && ln -s ../client/node_modules /out/ingress-client/node_modules \
+    && ln -s ../client/public /out/ingress-client/public \
+    \
+    && node --input-type=module --eval " \
+        const client = await import('/out/client/scripts/rewriteBuildBasePath.mjs'); \
+        if (!client.rewriteBuildBasePath('/out/client/.next', '')) { \
+            throw new Error('Could not set the address of the client'); \
+        }"
 
 # The server pulls in a native module, which has to be compiled against the
 # same Node that ends up running it. So this stage follows the target and
@@ -53,6 +59,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV NODE_ENV=production
 
 WORKDIR /usr/src/audiobookshelf
+
+COPY patches /patches
 
 # Installed rather than clean installed, because "npm ci" refuses this lock
 # file. It carries a reference to fsevents without an entry to go with it,
@@ -78,7 +86,12 @@ RUN \
         "https://github.com/advplyr/audiobookshelf/archive/v${AUDIOBOOKSHELF_VERSION}.tar.gz" \
     && tar zxf /tmp/audiobookshelf.tar.gz --strip 1 -C /usr/src/audiobookshelf \
     \
-    && npm install --omit=dev --no-audit --no-fund \
+    && patch -p1 < /patches/node-26-slowbuffer.patch \
+    \
+    && npm install --include=dev --no-audit --no-fund \
+    && npm run build:server \
+    && rm -r dist-server/test dist-server/.tsbuildinfo \
+    && npm prune --omit=dev --no-audit --no-fund \
     \
     # Node 26 dropped SlowBuffer, which buffer-equal-constant-time still reaches
     # for the moment it is loaded. It is abandoned, so there is no release to
@@ -117,12 +130,12 @@ RUN \
         /etc/nginx \
         /tmp/*
 
-COPY --from=server /usr/src/audiobookshelf/index.js /opt/audiobookshelf/index.js
 COPY --from=server /usr/src/audiobookshelf/package.json /opt/audiobookshelf/package.json
-COPY --from=server /usr/src/audiobookshelf/server /opt/audiobookshelf/server
+COPY --from=server /usr/src/audiobookshelf/dist-server /opt/audiobookshelf/dist-server
 COPY --from=server /usr/src/audiobookshelf/node_modules /opt/audiobookshelf/node_modules
 COPY --from=server /usr/local/lib/nusqlite3 /usr/local/lib/nusqlite3
-COPY --from=client /usr/src/audiobookshelf/client/dist /opt/audiobookshelf/client/dist
+COPY --from=client /out/client /opt/audiobookshelf/client
+COPY --from=client /out/ingress-client /opt/audiobookshelf/ingress-client
 
 # Copy root filesystem
 COPY rootfs /
