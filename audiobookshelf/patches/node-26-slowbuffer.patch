@@ -1,0 +1,32 @@
+Do without SlowBuffer, which Node.js 26 no longer has
+
+Audiobookshelf is made for Node.js 24, and carries a copy of a library that
+extends SlowBuffer as well as Buffer while it is loaded. Without it, the server
+does not start. Nothing in Audiobookshelf uses the one it extends.
+
+--- a/server/libs/jwa/buffer-equal-constant-time/index.js
++++ b/server/libs/jwa/buffer-equal-constant-time/index.js
+@@ -1,7 +1,6 @@
+ /*jshint node:true */
+ 'use strict';
+ var Buffer = require('buffer').Buffer; // browserify
+-var SlowBuffer = require('buffer').SlowBuffer;
+ 
+ module.exports = bufferEq;
+ 
+@@ -28,14 +27,12 @@
+ }
+ 
+ bufferEq.install = function () {
+-  Buffer.prototype.equal = SlowBuffer.prototype.equal = function equal(that) {
++  Buffer.prototype.equal = function equal(that) {
+     return bufferEq(this, that);
+   };
+ };
+ 
+ var origBufEqual = Buffer.prototype.equal;
+-var origSlowBufEqual = SlowBuffer.prototype.equal;
+ bufferEq.restore = function () {
+   Buffer.prototype.equal = origBufEqual;
+-  SlowBuffer.prototype.equal = origSlowBufEqual;
+ };
