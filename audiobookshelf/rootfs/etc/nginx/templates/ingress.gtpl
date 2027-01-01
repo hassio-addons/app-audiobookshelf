@@ -13,7 +13,7 @@ server {
     # otherwise, which is of no use to a browser.
     absolute_redirect off;
 
-    # Session cookies stay with this app, see the maps in nginx.conf.
+    # Session cookies stay with this app, see the maps in upstream.conf.
     proxy_cookie_path ~^/$ {{ .entry }}/;
 
     # What Audiobookshelf itself answers. It is not aware of the Ingress path,
