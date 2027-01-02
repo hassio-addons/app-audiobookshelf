@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/hassio-addons/base:22.1.0
+ARG BUILD_FROM=ghcr.io/hassio-addons/base:22.1.1
 ARG AUDIOBOOKSHELF_VERSION="3.0.1"
 ARG NUSQLITE3_VERSION="1.2"
 
